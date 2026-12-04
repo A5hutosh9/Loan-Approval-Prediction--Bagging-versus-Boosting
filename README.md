@@ -9,7 +9,7 @@ An independent machine-learning project comparing ensemble classification method
 
 **Live app:** <https://loan-approval-prediction-bagging-vs-boosting.streamlit.app>
 
-> **Academic-use notice:** This is an educational prototype, not a bank, credit bureau, underwriting system, or financial-advice service. Do not use its predictions to approve, reject, price, rank, or otherwise make decisions about real loan applicants.
+> **Responsible-use notice:** This is an educational prototype, not a bank, credit bureau, underwriting system, or financial-advice service. Do not use its predictions to approve, reject, price, rank, or otherwise make decisions about real loan applicants.
 
 ## Contents
 
@@ -237,7 +237,7 @@ A more complete future research release should document the dataset source and l
 
 ## Responsible use and security
 
-This project is intended for classroom demonstration of supervised learning, ensemble methods, model evaluation, and responsible interpretation of ML outputs.
+This project demonstrates supervised learning, ensemble methods, model evaluation, and responsible interpretation of machine-learning outputs.
 
 - Do not use it to make real credit or lending decisions.
 - Do not interpret a model probability as a calibrated probability of repayment or approval in a different population.
