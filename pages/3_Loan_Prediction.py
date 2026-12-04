@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 st.set_page_config(
     page_title="Loan Prediction | Bharat Loan AI",
-    page_icon="🔮",
+    page_icon="📈",
     layout="wide",
 )
 
@@ -37,7 +37,7 @@ hero(
     "Enter applicant details, generate a model prediction, and request an optional Gemini explanation.",
 )
 
-st.caption("PAGE 04 · APPLICANT PREDICTION")
+
 st.info(
     "Educational demonstration only. This model output is not a real bank decision, "
     "credit assessment, or financial recommendation."
@@ -107,7 +107,7 @@ with st.container(border=True):
         )
 
     predict = st.button(
-        "🔮 PREDICT LOAN STATUS",
+        "Predict loan status",
         type="primary",
         use_container_width=True,
     )
@@ -216,7 +216,7 @@ if result:
         unsafe_allow_html=True,
     )
 
-    ai_tab, details_tab = st.tabs(["🤖 AI EXPLANATION", "👤 APPLICANT DETAILS"])
+    ai_tab, details_tab = st.tabs(["Model explanation", "Applicant details"])
 
     with ai_tab:
         st.markdown(
@@ -244,7 +244,7 @@ if result:
             )
 
         if st.button(
-            "✨ GENERATE MODEL EXPLANATION",
+            "Generate explanation",
             key="generate_loan_ai_explanation",
             type="primary",
             use_container_width=True,
