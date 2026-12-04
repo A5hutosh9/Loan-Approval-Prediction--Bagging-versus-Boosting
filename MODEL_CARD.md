@@ -2,13 +2,13 @@
 
 ## Summary
 
-This repository contains an academic binary-classification prototype for exploring loan-status prediction with ensemble learning. A serialized model/pipeline is stored in `loan_model.pkl` and loaded by the Streamlit prediction page.
+This repository contains an educational binary-classification prototype for exploring loan-status prediction with ensemble learning. A serialized model/pipeline is stored in `loan_model.pkl` and loaded by the Streamlit prediction page.
 
 This model card describes the implementation and limitations visible in the repository. It is not a certification of model quality, safety, fairness, or fitness for financial use.
 
 ## Intended use
 
-- Classroom demonstration of a supervised classification workflow.
+- Portfolio demonstration of a supervised classification workflow.
 - Exploring the effect of Bagging and Boosting on a supplied loan-status dataset.
 - Demonstrating prediction interfaces, model metrics, and AI-generated natural-language explanations.
 
@@ -88,4 +88,4 @@ Differences between groups do not by themselves demonstrate discrimination or id
 
 ## Responsible-use statement
 
-This model is for academic learning and demonstration only. It must not be used as a substitute for a qualified lender's underwriting process, and it must not be used to make decisions that affect real people.
+This model is for educational demonstration only. It must not be used as a substitute for a qualified lender's underwriting process, and it must not be used to make decisions that affect real people.
