@@ -1,8 +1,8 @@
 # Loan Approval Prediction: Bagging vs. Boosting
 
-**Group 10 · B.Tech Computer Science and Engineering (Artificial Intelligence & Machine Learning)**
+**Independent Machine Learning Project**
 
-An academic machine-learning project comparing ensemble classification methods on a loan-approval dataset. The project includes a multi-page Streamlit app, a saved prediction pipeline, an experiment runner, local SHAP explanations, and optional Gemini-generated narration.
+An independent machine-learning project comparing ensemble classification methods on a loan-approval dataset. The project includes a multi-page Streamlit app, a saved prediction pipeline, an experiment runner, local SHAP explanations, and optional Gemini-generated narration.
 
 [![Open the Streamlit app](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://loan-approval-prediction-bagging-vs-boosting.streamlit.app)
 [![Python quality checks](https://github.com/A5hutosh9/Loan-Approval-Prediction--Bagging-versus-Boosting/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/A5hutosh9/Loan-Approval-Prediction--Bagging-versus-Boosting/actions/workflows/ci.yml)
@@ -249,6 +249,4 @@ For more detail, read [MODEL_CARD.md](MODEL_CARD.md) and [SECURITY.md](SECURITY.
 
 ---
 
-**Project:** Loan Approval Prediction — Bagging vs. Boosting  
-**Group:** Group 10  
-**Programme:** B.Tech CSE (AIML)
+**Project:** Loan Approval Prediction — Bagging vs. Boosting
