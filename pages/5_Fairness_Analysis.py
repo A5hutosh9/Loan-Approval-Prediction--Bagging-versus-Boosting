@@ -52,7 +52,14 @@ def style_group_chart(data, category, title):
     fig, ax = plt.subplots(figsize=(8, 4.5))
     fig.patch.set_facecolor("#101820")
     ax.set_facecolor("#172923")
-    ax.bar(data[category], data["Approval Rate"], color=["#168c75", "#b6e3c6"])
+    bars = ax.bar(
+        data[category],
+        data["Approval Rate"],
+        color=["#4C78A8", "#F2A541"],
+        edgecolor="#dce7f2",
+        linewidth=0.7,
+    )
+    ax.bar_label(bars, fmt="%.1%", padding=4, color="#edf5ff", fontsize=9)
     ax.set_ylabel("Approval Rate", color="#edf5ef")
     ax.set_title(title, color="#f3f7f2")
     ax.set_ylim(0, 1)
