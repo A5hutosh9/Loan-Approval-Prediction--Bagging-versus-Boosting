@@ -201,7 +201,17 @@ For the deployed Streamlit Community Cloud app:
 
 3. Save the secret and allow the app to restart.
 
-For local use, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and replace the placeholder with your key. The real secrets file is excluded by `.gitignore`.
+The app uses the stable `gemini-4-hydrogen` model by default and automatically tries stable fallback models if the selected model is unavailable or temporarily rate-limited. You can change the preferred model without editing Python code by adding an optional setting:
+
+```toml
+GEMINI_MODEL = "gemini-4-hydrogen"
+```
+
+The Gemini helper retries temporary service failures and reports actionable errors for missing keys, model access, and quota problems. It uses Google's current Google Gen AI Python SDK and Interactions API.
+
+For local use, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and replace the API-key placeholder. The real secrets file is excluded by `.gitignore`.
+
+**Model lifecycle note:** no third-party model API can be guaranteed to remain unchanged for years. Google publishes model deprecation and replacement notices; this app reduces maintenance by using a stable model, automatic fallback models, and a configurable `GEMINI_MODEL` setting. Update that setting if Google announces a future model retirement.
 
 **Privacy note:** When a user requests a Gemini explanation on the Loan Prediction page, the entered applicant feature values and model output are sent to Google's Gemini API. Use synthetic demonstration data only. Never enter real names, identity numbers, account details, or real financial records. See [SECURITY.md](SECURITY.md).
 
