@@ -101,7 +101,7 @@ A fixed random seed is used to improve repeatability for a fixed dataset and sof
 
 The prediction page can calculate a local **SHAP permutation explanation** for the saved model pipeline. The full preprocessing/model pipeline is treated as a black-box probability function; the explanation does not assume that the serialized artifact is a particular tree estimator.
 
-The calculation uses a deterministic reference sample of up to 20 rows from the bundled dataset, with a reduced permutation budget to keep interaction time reasonable. Categorical inputs are encoded for SHAP's masking operation and converted back to their original text values before the model is called. The app checks that the baseline plus the feature contributions approximately reconciles with the model's approval-probability output.
+The calculation uses a deterministic reference sample of up to 20 rows from the bundled dataset and eight permutation rounds to make feature contributions less sensitive to a very small sampling budget. Categorical inputs are encoded for SHAP's masking operation and converted back to their original text values before the model is called. The app checks that the baseline plus the feature contributions approximately reconciles with the model's approval-probability output.
 
 Gemini is an optional narration layer. It explains the measured SHAP contributions; it does not make the prediction. If Gemini is not configured or an API request fails, the app can still show a local SHAP summary and contribution table.
 
@@ -201,13 +201,13 @@ For the deployed Streamlit Community Cloud app:
 
 3. Save the secret and allow the app to restart.
 
-The app uses `gemini-3.5-flash-lite` by default and `gemini-3.8-flash` as a fallback. These model choices can be changed with `GEMINI_MODEL`. You can change the preferred model without editing Python code by adding an optional setting:
+The app uses `gemini-3.8-flash` for explanation quality and `gemini-3.5-flash-lite` as a fallback. These model choices can be changed with `GEMINI_MODEL`. You can change the preferred model without editing Python code by adding an optional setting:
 
 ```toml
-GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_MODEL = "gemini-3.8-flash"
 ```
 
-The Gemini helper uses Google's standard `generateContent` endpoint, a bounded 18-second request timeout, and one fallback attempt. It reports actionable errors for missing keys, model access, quota problems, and transient provider failures.
+The Gemini helper uses Google's recommended Interactions API, a bounded 25-second request timeout, and one fallback attempt. It asks for low reasoning effort for this short explanation task and validates that the returned text includes the actual prediction and both probabilities.
 
 For local use, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and replace the API-key placeholder. The real secrets file is excluded by `.gitignore`.
 
