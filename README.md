@@ -101,7 +101,7 @@ A fixed random seed is used to improve repeatability for a fixed dataset and sof
 
 The prediction page can calculate a local **SHAP permutation explanation** for the saved model pipeline. The full preprocessing/model pipeline is treated as a black-box probability function; the explanation does not assume that the serialized artifact is a particular tree estimator.
 
-The calculation uses a deterministic reference sample of up to 40 rows from the bundled dataset. Categorical inputs are encoded for SHAP's masking operation and converted back to their original text values before the model is called. The app checks that the baseline plus the feature contributions approximately reconciles with the model's approval-probability output.
+The calculation uses a deterministic reference sample of up to 20 rows from the bundled dataset, with a reduced permutation budget to keep interaction time reasonable. Categorical inputs are encoded for SHAP's masking operation and converted back to their original text values before the model is called. The app checks that the baseline plus the feature contributions approximately reconciles with the model's approval-probability output.
 
 Gemini is an optional narration layer. It explains the measured SHAP contributions; it does not make the prediction. If Gemini is not configured or an API request fails, the app can still show a local SHAP summary and contribution table.
 
@@ -201,17 +201,17 @@ For the deployed Streamlit Community Cloud app:
 
 3. Save the secret and allow the app to restart.
 
-The app uses the stable `gemini-4-hydrogen` model by default and automatically tries stable fallback models if the selected model is unavailable or temporarily rate-limited. You can change the preferred model without editing Python code by adding an optional setting:
+The app uses `gemini-3.5-flash-lite` by default and `gemini-3.8-flash` as a fallback. These model choices can be changed with `GEMINI_MODEL`. You can change the preferred model without editing Python code by adding an optional setting:
 
 ```toml
-GEMINI_MODEL = "gemini-4-hydrogen"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 ```
 
-The Gemini helper retries temporary service failures and reports actionable errors for missing keys, model access, and quota problems. It uses Google's current Google Gen AI Python SDK and Interactions API.
+The Gemini helper uses Google's standard `generateContent` endpoint, a bounded 18-second request timeout, and one fallback attempt. It reports actionable errors for missing keys, model access, quota problems, and transient provider failures.
 
 For local use, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and replace the API-key placeholder. The real secrets file is excluded by `.gitignore`.
 
-**Model lifecycle note:** no third-party model API can be guaranteed to remain unchanged for years. Google publishes model deprecation and replacement notices; this app reduces maintenance by using a stable model, automatic fallback models, and a configurable `GEMINI_MODEL` setting. Update that setting if Google announces a future model retirement.
+**Model lifecycle note:** no third-party model API can be guaranteed to remain unchanged for years. Google publishes model deprecation and replacement notices; this app reduces maintenance by using a stable model, a single fallback model, and a configurable `GEMINI_MODEL` setting. Update that setting if Google announces a future model retirement.
 
 **Privacy note:** When a user requests a Gemini explanation on the Loan Prediction page, the entered applicant feature values and model output are sent to Google's Gemini API. Use synthetic demonstration data only. Never enter real names, identity numbers, account details, or real financial records. See [SECURITY.md](SECURITY.md).
 
