@@ -117,6 +117,123 @@ def _safe_error_message(error, api_key):
     return message[:700] or error.__class__.__name__
 
 
+
+def gemini_user_message(error):
+    """Return a short, user-facing status without exposing provider diagnostics."""
+    if is_quota_error(error):
+        return (
+            "Gemini has reached the available API usage limit. The local explanation "
+            "below is still available. Try again after the quota resets or check your "
+            "usage and billing in Google AI Studio."
+        )
+    if _is_transient_error(error):
+        return (
+            "Gemini is temporarily busy or unavailable. The local explanation below "
+            "is still available. Please try the AI enhancement again later."
+        )
+    return (
+        "Gemini couldn't generate the enhanced explanation. The local explanation "
+        "below is still available. You can review the technical diagnostic for details."
+    )
+
+
+def build_local_experiment_explanation(
+    results_df, dataset_rows, dataset_columns, target_column
+):
+    """Build a deterministic explanation from cross-validation metrics."""
+    metric_specs = (
+        ("accuracy", "Validation Accuracy", "Train Accuracy"),
+        ("F1-score", "Validation F1", "Train F1"),
+        ("ROC-AUC", "Validation ROC-AUC", "Train ROC-AUC"),
+    )
+    required = ["Model"]
+    for _, validation_column, train_column in metric_specs:
+        required.extend((validation_column, train_column))
+    required.append("Accuracy Gap")
+    missing = [column for column in required if column not in results_df.columns]
+    if missing:
+        raise ValueError(
+            "The experiment results are missing metric columns: " + ", ".join(missing)
+        )
+    if results_df.empty:
+        raise ValueError("There are no experiment results to explain.")
+
+    lines = [
+        "### Results overview",
+        (
+            f"The experiment compared {len(results_df)} models using cross-validation "
+            f"on {dataset_rows:,} rows and {dataset_columns} columns. "
+            f"The selected target was **{target_column}**."
+        ),
+        "",
+        "### Strongest validation results",
+    ]
+    for label, validation_column, _ in metric_specs:
+        values = results_df[validation_column].astype(float)
+        best_value = float(values.max())
+        winners = results_df.loc[
+            (values - best_value).abs() <= 1e-12, "Model"
+        ].astype(str).tolist()
+        winner_text = ", ".join(winners)
+        lines.append(
+            f"- **{label}:** {winner_text} recorded the highest validation score "
+            f"({best_value:.4f}, or {best_value:.2%})."
+        )
+
+    lines.extend(
+        [
+            "",
+            "### Training and validation",
+            "Accuracy gaps (training accuracy minus validation accuracy):",
+        ]
+    )
+    for _, row in results_df.iterrows():
+        gap = float(row["Accuracy Gap"])
+        direction = (
+            "training was higher"
+            if gap > 1e-12
+            else "validation was higher"
+            if gap < -1e-12
+            else "the scores were equal"
+        )
+        lines.append(
+            f"- **{row['Model']}:** {gap * 100:+.2f} percentage points "
+            f"({direction})."
+        )
+
+    gaps = results_df["Accuracy Gap"].astype(float)
+    largest_gap_index = gaps.abs().idxmax()
+    largest_gap_row = results_df.loc[largest_gap_index]
+    largest_gap = float(largest_gap_row["Accuracy Gap"])
+    lines.extend(
+        [
+            "",
+            "### What the metrics mean",
+            (
+                "Accuracy is the share of correct predictions. F1 balances precision "
+                "and recall for the encoded positive class (class 1). ROC-AUC measures "
+                "how well the model ranks positive cases above negative cases across "
+                "classification thresholds."
+            ),
+            "",
+            "### Interpretation and limitations",
+            (
+                f"The largest absolute accuracy gap was for **{largest_gap_row['Model']}** "
+                f"({largest_gap * 100:+.2f} percentage points). A positive gap means "
+                "training accuracy was higher than validation accuracy; this can be a "
+                "reason to inspect generalisation, but the gap alone does not prove "
+                "overfitting."
+            ),
+            (
+                "These scores come from cross-validation on the uploaded dataset. They "
+                "are not independent external validation and do not establish how the "
+                "model will perform for other populations or in a real lending process."
+            ),
+        ]
+    )
+    return "\n".join(lines)
+
+
 def generate_gemini_text(prompt, api_key=None, max_output_tokens=900):
     """
     Generate text with the recommended Gemini Interactions API.
@@ -190,27 +307,34 @@ def generate_gemini_text(prompt, api_key=None, max_output_tokens=900):
 
 
 def render_live_experiment_explanation(results_df, dataset_rows, dataset_columns, target_column):
-    """Render an on-demand, session-cached explanation of experiment metrics."""
-    st.subheader("AI Explanation")
-    st.caption("An optional Gemini-generated interpretation of the current experiment.")
+    """Render a local explanation first, with Gemini as an optional enhancement."""
+    st.subheader("Experiment explanation")
+    st.caption(
+        "The interpretation is calculated from the experiment metrics. Gemini can "
+        "optionally improve the wording, but is not required."
+    )
 
     api_key = get_gemini_api_key()
-    if not api_key:
-        st.info(
-            "AI explanations are optional. Add GEMINI_API_KEY in Streamlit App "
-            "Settings → Secrets to enable this feature."
-        )
-        return
-
     explanation_key = "experiment_ai_explanation"
     model_key = "experiment_ai_model"
+    source_key = "experiment_ai_source"
+    error_key = "experiment_ai_error"
 
-    if st.button("✨ Generate AI Explanation", key="generate_experiment_ai", type="primary"):
+    if st.button("Generate explanation", key="generate_experiment_ai", type="primary"):
         st.session_state.pop(explanation_key, None)
         st.session_state.pop(model_key, None)
-        metrics_csv = results_df.to_csv(index=False)
-        prompt = f"""
-You are a careful machine-learning guide explaining a portfolio project experiment.
+        st.session_state.pop(error_key, None)
+        try:
+            local_explanation = build_local_experiment_explanation(
+                results_df, dataset_rows, dataset_columns, target_column
+            )
+            st.session_state[explanation_key] = local_explanation
+            st.session_state[source_key] = "LOCAL RESULTS"
+
+            if api_key:
+                metrics_csv = results_df.to_csv(index=False)
+                prompt = f"""
+You are a careful machine-learning guide explaining a student project experiment.
 Dataset: {dataset_rows} rows × {dataset_columns} columns.
 Target: {target_column}.
 Use only these supplied results:
@@ -234,27 +358,53 @@ numbers accurately; do not invent feature importance, causes, or a winner across
 criteria; do not give lending advice or claim real-world suitability. Explain any
 trade-off rather than simply declaring one model "best". Keep it under 250 words.
 """
-        try:
-            with st.spinner("Gemini is preparing the explanation..."):
-                explanation, model_used = generate_gemini_text(
-                    prompt, api_key=api_key, max_output_tokens=700
-                )
-            st.session_state[explanation_key] = explanation
-            st.session_state[model_key] = model_used
-        except Exception as error:
-            logger.exception("Gemini experiment explanation failed")
-            if is_quota_error(error):
-                st.error(
-                    "Gemini is currently rate-limited for the available models. "
-                    "The experiment results are still available; wait for quota to reset "
-                    "or check the Google AI Studio usage and billing page."
-                )
+                try:
+                    with st.spinner("Preparing the enhanced explanation..."):
+                        explanation, model_used = generate_gemini_text(
+                            prompt, api_key=api_key, max_output_tokens=700
+                        )
+                    st.session_state[explanation_key] = explanation
+                    st.session_state[model_key] = model_used
+                    st.session_state[source_key] = f"GEMINI · {model_used}"
+                except Exception as error:
+                    st.session_state[error_key] = _safe_error_message(error, api_key)
+                    logger.exception("Gemini experiment explanation failed")
             else:
-                st.error(f"Gemini explanation failed: {_safe_error_message(error, api_key)}")
+                st.session_state[error_key] = (
+                    "Gemini API key is not configured. Add GEMINI_API_KEY in "
+                    "Streamlit App Settings → Secrets to enable the optional enhancement."
+                )
+        except Exception as error:
+            st.session_state.pop(explanation_key, None)
+            st.session_state[error_key] = str(error)
+            logger.exception("Local experiment explanation failed")
 
     explanation = st.session_state.get(explanation_key)
+    error = st.session_state.get(error_key)
+
+    if explanation and error:
+        if api_key:
+            st.info(gemini_user_message(error))
+        else:
+            st.info(
+                "Gemini is not configured. This explanation was generated locally "
+                "from the experiment results; add GEMINI_API_KEY in Streamlit App "
+                "Settings → Secrets to enable the optional AI enhancement."
+            )
+    elif not api_key and not explanation:
+        st.info(
+            "Gemini is not configured. You can still generate a complete local "
+            "interpretation of the experiment results."
+        )
+
+    if error:
+        with st.expander("Technical details (optional)", expanded=False):
+            st.code(error)
+
     if explanation:
         with st.container(border=True):
-            st.markdown("**GEMINI AI · EXPERIMENT REVIEW**")
+            st.markdown("**EXPERIMENT REVIEW**")
             st.markdown(explanation)
-            st.caption(f"Generated with {st.session_state.get(model_key, 'Gemini')}.")
+            st.caption(
+                f"Explanation source: {st.session_state.get(source_key, 'LOCAL RESULTS')}."
+            )
