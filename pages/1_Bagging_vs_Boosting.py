@@ -76,8 +76,10 @@ for metric, title, ylabel in [
     fig, ax = plt.subplots(figsize=(9, 4.5))
     fig.patch.set_facecolor("#101820")
     ax.set_facecolor("#172923")
-    ax.bar(results["Model"], results[metric], color="#168c75", edgecolor="#b6e3c6", linewidth=0.6)
-    ax.set_ylim(0.90, 1.00)
+    model_colors = ["#4C78A8","#F2A541","#56B4A9","#B279A2","#E06C75"]
+    bars = ax.bar(results["Model"], results[metric], color=model_colors, edgecolor="#dce7f2", linewidth=0.7)
+    ax.bar_label(bars, fmt="%.3f", padding=3, color="#edf5ff", fontsize=8)
+    ax.set_ylim(0.90, 1.015)
     ax.set_ylabel(ylabel, color="#edf5ef")
     ax.tick_params(axis="x", rotation=28, labelsize=8, colors="#d6e5dc")
     for label in ax.get_xticklabels():
@@ -85,7 +87,8 @@ for metric, title, ylabel in [
     ax.tick_params(axis="y", colors="#d6e5dc")
     ax.spines[["top", "right"]].set_visible(False)
     ax.spines[["left", "bottom"]].set_color("#536c60")
-    ax.grid(axis="y", alpha=.15)
+    ax.grid(axis="y", alpha=.20, linestyle="--")
+    ax.set_axisbelow(True)
     fig.tight_layout()
     st.pyplot(fig, use_container_width=True)
     plt.close(fig)
