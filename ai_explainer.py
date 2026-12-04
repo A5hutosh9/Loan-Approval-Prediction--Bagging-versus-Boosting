@@ -410,6 +410,11 @@ trade-off rather than simply declaring one model "best". Keep it under 250 words
                 "from the experiment results; add GEMINI_API_KEY in Streamlit App "
                 "Settings → Secrets to enable the optional AI enhancement."
             )
+    elif error and not explanation:
+        st.warning(
+            "The local experiment explanation could not be generated. "
+            "Please check that the experiment results contain the required metrics."
+        )
     elif not api_key and not explanation:
         st.info(
             "Gemini is not configured. You can still generate a complete local "
