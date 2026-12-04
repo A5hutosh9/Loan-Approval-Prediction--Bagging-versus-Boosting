@@ -287,9 +287,6 @@ def validate_gemini_prediction_explanation(
 ) -> str:
     """Reject incomplete Gemini text that omits the actual prediction facts."""
     text = (explanation or "").strip()
-    if len(text) < 120:
-        raise ValueError("Gemini returned an explanation that is too short to be useful.")
-
     required_facts = (
         predicted_label.lower(),
         f"{approval_probability:.1%}",
@@ -302,4 +299,6 @@ def validate_gemini_prediction_explanation(
             "or one of the model probabilities. The checked local SHAP explanation is "
             "shown instead."
         )
+    if len(text) < 120:
+        raise ValueError("Gemini returned an explanation that is too short to be useful.")
     return text
