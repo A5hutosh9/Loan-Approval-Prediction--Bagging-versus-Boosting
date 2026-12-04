@@ -6,7 +6,6 @@ st.set_page_config(page_title="Bharat Loan AI | Project Dashboard", page_icon="ð
 apply_theme()
 sidebar_brand()
 
-st.sidebar.markdown("**PROJECT NAVIGATION**")
 st.sidebar.markdown("---")
 
 hero("Bharat Loan AI", "Loan approval prediction with Bagging, Boosting, and an optional Gemini explanation.")
