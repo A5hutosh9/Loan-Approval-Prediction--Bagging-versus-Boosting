@@ -76,8 +76,14 @@ for metric, title, ylabel in [
     fig, ax = plt.subplots(figsize=(9, 4.5))
     fig.patch.set_facecolor("#101820")
     ax.set_facecolor("#172923")
-    model_colors = ["#4C78A8","#F2A541","#56B4A9","#B279A2","#E06C75"]
-    bars = ax.bar(results["Model"], results[metric], color=model_colors, edgecolor="#dce7f2", linewidth=0.7)
+    model_colors = {
+        "Decision Tree": "#4C78A8",
+        "Bagging": "#F2A541",
+        "Random Forest": "#56B4A9",
+        "AdaBoost": "#B279A2",
+        "Gradient Boosting": "#E06C75",
+    }
+    bars = ax.bar(results["Model"], results[metric], color=[model_colors[name] for name in results["Model"]], edgecolor="#dce7f2", linewidth=0.7)
     ax.bar_label(bars, fmt="%.3f", padding=3, color="#edf5ff", fontsize=8)
     ax.set_ylim(0.90, 1.015)
     ax.set_ylabel(ylabel, color="#edf5ef")
