@@ -94,11 +94,8 @@ def test_generate_uses_one_bounded_fallback_after_temporary_failure(monkeypatch)
     assert client.closed is True
 
 
-def test_generate_falls_back_after_quota_error(monkeypatch):
-    client = FakeClient([
-        RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded"),
-        "Fallback explanation.",
-    ])
+def test_generate_stops_after_quota_error_without_trying_fallback(monkeypatch):
+    client = FakeClient([RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")])
     _patch_client(monkeypatch, client)
     monkeypatch.setattr(
         ai_explainer,
@@ -106,13 +103,30 @@ def test_generate_falls_back_after_quota_error(monkeypatch):
         lambda: ("limited-model", "gemini-3.5-flash-lite"),
     )
 
-    text, model = ai_explainer.generate_gemini_text("Explain this.")
+    with pytest.raises(RuntimeError, match="quota exceeded"):
+        ai_explainer.generate_gemini_text("Explain this.")
 
-    assert text == "Fallback explanation."
-    assert model == "gemini-3.5-flash-lite"
-    assert len(client.interactions.calls) == 2
+    assert len(client.interactions.calls) == 1
     assert client.closed is True
 
+
+def test_quota_user_message_is_friendly_and_does_not_show_provider_codes():
+    message = ai_explainer.gemini_user_message(
+        RuntimeError("429 RESOURCE_EXHAUSTED: daily limit")
+    )
+
+    assert "usage limit" in message
+    assert "local explanation" in message
+    assert "429" not in message
+
+
+def test_transient_user_message_keeps_local_explanation_available():
+    message = ai_explainer.gemini_user_message(
+        RuntimeError("503 UNAVAILABLE: service temporarily unavailable")
+    )
+
+    assert "temporarily busy or unavailable" in message
+    assert "local explanation" in message
 
 def test_authentication_failure_stops_without_trying_other_models(monkeypatch):
     client = FakeClient([RuntimeError("401 API_KEY_INVALID")])
