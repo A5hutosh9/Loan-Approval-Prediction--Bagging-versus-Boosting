@@ -169,32 +169,6 @@ def apply_theme():
             line-height: 1.5;
         }
 
-        .project-type-card {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            margin-top: 14px;
-            padding: 9px 11px;
-            border: 1px solid rgba(182, 227, 198, .20);
-            border-radius: 12px;
-            background: rgba(16, 24, 32, .30);
-        }
-        .project-type-label {
-            color: #c5d7cd;
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: .9px;
-            text-transform: uppercase;
-        }
-        .project-type-name {
-            color: #d8f5e2;
-            font-size: 16px;
-            font-weight: 850;
-            letter-spacing: .02em;
-            white-space: nowrap;
-        }
-
         .tricolor {
             height: 4px;
             border-radius: 99px;
@@ -823,7 +797,6 @@ def apply_theme():
                 font-size: 14.5px !important;
                 line-height: 1.65 !important;
             }
-            .project-type-name { font-size: 15px; }
         }
 
 
@@ -969,22 +942,6 @@ def apply_theme():
             font-weight: 800 !important;
             color: #f3f7f2 !important;
         }
-        .project-type-card {
-            margin-top: 13px !important;
-            background: rgba(16, 24, 32, .48) !important;
-            border-color: rgba(182, 227, 198, .26) !important;
-            align-items: center !important;
-        }
-        .project-type-label {
-            font-size: 11px !important;
-            color: #c5d7cd !important;
-        }
-        .project-type-name {
-            font-size: 17px !important;
-            font-weight: 850 !important;
-            color: #b6e3c6 !important;
-            letter-spacing: .04em !important;
-        }
         .bank-brand .tagline {
             color: #c5d7cd !important;
             font-size: 10.5px !important;
@@ -1020,7 +977,7 @@ def apply_theme():
         }
 
 
-        /* Responsive sidebar: allow full labels and a clean project-type card. */
+        /* Responsive sidebar layout. */
         [data-testid="stSidebar"][aria-expanded="true"] {
             width: 230px !important;
             min-width: 230px !important;
@@ -1102,39 +1059,6 @@ def apply_theme():
             letter-spacing: .65px !important;
             overflow-wrap: normal !important;
         }
-        .project-type-card {
-            display: flex !important;
-            flex-direction: column !important;
-            align-items: flex-start !important;
-            justify-content: center !important;
-            gap: 5px !important;
-            width: 100% !important;
-            min-width: 0 !important;
-            box-sizing: border-box !important;
-            padding: 10px 10px !important;
-            margin-top: 12px !important;
-            overflow: hidden !important;
-            border-radius: 10px !important;
-        }
-        .project-type-label {
-            display: block !important;
-            width: 100% !important;
-            font-size: 10px !important;
-            line-height: 1.3 !important;
-            letter-spacing: .75px !important;
-            white-space: nowrap !important;
-            overflow: visible !important;
-        }
-        .project-type-name {
-            display: block !important;
-            width: 100% !important;
-            font-size: 17px !important;
-            font-weight: 850 !important;
-            line-height: 1.25 !important;
-            letter-spacing: .04em !important;
-            white-space: nowrap !important;
-            overflow: visible !important;
-        }
         @media (max-width: 760px) {
             [data-testid="stSidebar"][aria-expanded="true"] {
                 width: min(230px, 82vw) !important;
@@ -1152,7 +1076,6 @@ def apply_theme():
                 font-size: 13.5px !important;
             }
             .bank-brand .name { font-size: 17px !important; }
-            .project-type-name { font-size: 17px !important; }
         }
 
         </style>
@@ -1168,11 +1091,6 @@ def sidebar_brand():
         <div class="bank-brand">
             <div class="logo">🏛️</div>
             <div class="name">BHARAT LOAN AI</div>
-            <div class="tagline">INDEPENDENT MACHINE-LEARNING PROJECT</div>
-            <div class="project-type-card">
-                <span class="project-type-label">Project type</span>
-                <span class="project-type-name">Independent Project</span>
-            </div>
             <div class="tricolor"></div>
         </div>
         """,
