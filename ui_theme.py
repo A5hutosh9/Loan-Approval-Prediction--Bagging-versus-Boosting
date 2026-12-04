@@ -107,7 +107,7 @@ def apply_theme():
         }
 
         [data-testid="stSidebarNav"] {
-            display: none !important;
+            padding: 8px 10px 16px;
         }
 
         [data-testid="stSidebarNav"] a p {
