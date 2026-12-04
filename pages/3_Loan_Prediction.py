@@ -1,3 +1,5 @@
+import hashlib
+import json
 import logging
 from pathlib import Path
 
@@ -146,7 +148,11 @@ if predict:
         else "HIGH"
     )
 
+    input_signature = hashlib.sha256(
+        json.dumps(input_values, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
     st.session_state["loan_prediction_result"] = {
+        "signature": input_signature,
         "input_values": input_values,
         "prediction": prediction_value,
         "predicted_label": predicted_label,
@@ -159,6 +165,7 @@ if predict:
     st.session_state.pop("loan_ai_model", None)
     st.session_state.pop("loan_ai_source", None)
     st.session_state.pop("loan_shap_details", None)
+    st.session_state.pop("loan_shap_signature", None)
     st.session_state.pop("loan_ai_error", None)
 
 
@@ -223,6 +230,10 @@ if result:
             "the applicant inputs, model output, and SHAP contributions are sent to Google Gemini. "
             "Use synthetic demonstration data only."
         )
+        st.caption(
+            "The current applicant's prediction and explanation are saved for this session "
+            "and remain available when you navigate to another page and return."
+        )
 
         api_key = get_gemini_api_key()
         if not api_key:
@@ -238,38 +249,50 @@ if result:
             use_container_width=True,
         ):
             try:
-                reference_data = load_repository_dataset()
-                if reference_data is None:
-                    raise RuntimeError(
-                        "The repository dataset could not be loaded, so a SHAP reference set is unavailable."
-                    )
+                applicant_signature = result["signature"]
+                shap_details = st.session_state.get("loan_shap_details")
+                cached_signature = st.session_state.get("loan_shap_signature")
 
-                input_frame = pd.DataFrame([result["input_values"]]).loc[:, FEATURE_COLUMNS]
-                with st.spinner("Calculating feature contributions with SHAP..."):
-                    shap_details = compute_local_shap_explanation(
-                        model=model,
-                        input_data=input_frame,
-                        reference_data=reference_data,
-                        background_size=40,
-                        permutations=4,
-                    )
+                if shap_details is None or cached_signature != applicant_signature:
+                    reference_data = load_repository_dataset()
+                    if reference_data is None:
+                        raise RuntimeError(
+                            "The repository dataset could not be loaded, so a SHAP reference set is unavailable."
+                        )
 
-                st.session_state["loan_shap_details"] = shap_details
+                    input_frame = pd.DataFrame([result["input_values"]]).loc[:, FEATURE_COLUMNS]
+                    with st.spinner("Calculating local feature contributions..."):
+                        shap_details = compute_local_shap_explanation(
+                            model=model,
+                            input_data=input_frame,
+                            reference_data=reference_data,
+                            background_size=20,
+                            permutations=2,
+                        )
+
+                    st.session_state["loan_shap_details"] = shap_details
+                    st.session_state["loan_shap_signature"] = applicant_signature
                 fallback_explanation = build_local_explanation_summary(shap_details)
                 st.session_state["loan_ai_explanation"] = fallback_explanation
                 st.session_state["loan_ai_source"] = "LOCAL SHAP"
                 st.session_state.pop("loan_ai_error", None)
 
                 if api_key:
+                    positive_factors = sorted(
+                        (item for item in shap_details["features"] if item["impact"] > 1e-8),
+                        key=lambda item: item["impact"],
+                        reverse=True,
+                    )[:3]
+                    negative_factors = sorted(
+                        (item for item in shap_details["features"] if item["impact"] < -1e-8),
+                        key=lambda item: item["impact"],
+                    )[:3]
+                    selected_factors = positive_factors + negative_factors
                     attribution_lines = "\n".join(
                         f"- {item['feature']} = {item['value']}: "
                         f"{item['impact_percentage_points']:+.2f} percentage points"
-                        for item in sorted(
-                            shap_details["features"],
-                            key=lambda item: abs(item["impact"]),
-                            reverse=True,
-                        )
-                    )
+                        for item in selected_factors
+                    ) or "- No material positive or negative SHAP contributions were measured."
                     prompt = f"""
 ROLE
 You are a careful explainable-AI guide for a machine-learning portfolio demonstration.
