@@ -239,7 +239,8 @@ def generate_gemini_text(prompt, api_key=None, max_output_tokens=900):
     Generate text with the recommended Gemini Interactions API.
 
     Each model is tried once with a 25-second request timeout. A single fallback
-    is attempted only for model access, quota, or temporary service errors.
+    is attempted for unavailable models or temporary service errors, but not for
+    account quota exhaustion.
     """
     key = (api_key or get_gemini_api_key()).strip()
     if not key:
@@ -279,7 +280,17 @@ def generate_gemini_text(prompt, api_key=None, max_output_tokens=900):
                 failures.append(f"{model_name}: {details}")
                 status = _status_code(error)
 
-                if _is_model_unavailable(error) or is_quota_error(error) or _is_transient_error(error):
+                if is_quota_error(error):
+                    # Daily/account quotas apply across model choices; another call
+                    # is unlikely to help and would waste a request.
+                    logger.warning(
+                        "Gemini quota exhausted for model %s; skipping fallback: %s",
+                        model_name,
+                        details,
+                    )
+                    break
+
+                if _is_model_unavailable(error) or _is_transient_error(error):
                     logger.warning(
                         "Gemini model %s failed; trying the single fallback: %s",
                         model_name,
