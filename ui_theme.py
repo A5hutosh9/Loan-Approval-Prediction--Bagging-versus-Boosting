@@ -1170,8 +1170,8 @@ def sidebar_brand():
             <div class="name">BHARAT LOAN AI</div>
             <div class="tagline">ACADEMIC MACHINE-LEARNING PROJECT</div>
             <div class="team-credit">
-                <span class="team-credit-label">Developed by</span>
-                <span class="team-credit-name">GROUP 10</span>
+                <span class="team-credit-label">Project type</span>
+                <span class="team-credit-name">Independent Project</span>
             </div>
             <div class="tricolor"></div>
         </div>
@@ -1189,7 +1189,7 @@ def hero(title="Loan Approval Prediction", subtitle="A data-driven academic ML d
     st.markdown(
         f"""
         <div class="hero">
-            <div class="hero-kicker">🇮🇳 BHARAT LOAN AI · GROUP 10</div>
+            <div class="hero-kicker">🇮🇳 BHARAT LOAN AI</div>
             <div class="hero-title">{safe_title}</div>
             <div class="hero-subtitle">{html.escape(str(subtitle))}</div>
             <div class="hero-badges">
