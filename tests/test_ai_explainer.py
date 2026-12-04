@@ -5,22 +5,22 @@ import pytest
 import ai_explainer
 
 
-class FakeModels:
+class FakeInteractions:
     def __init__(self, outcomes):
         self.outcomes = list(outcomes)
         self.calls = []
 
-    def generate_content(self, **kwargs):
+    def create(self, **kwargs):
         self.calls.append(kwargs)
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
-        return SimpleNamespace(text=outcome)
+        return SimpleNamespace(output_text=outcome, status="completed", errors=None)
 
 
 class FakeClient:
     def __init__(self, outcomes):
-        self.models = FakeModels(outcomes)
+        self.interactions = FakeInteractions(outcomes)
         self.closed = False
 
     def close(self):
@@ -32,19 +32,22 @@ def _patch_client(monkeypatch, client):
     monkeypatch.setattr(ai_explainer, "_create_gemini_client", lambda api_key: client)
 
 
-def test_generate_uses_fast_stable_primary_model(monkeypatch):
+def test_generate_uses_quality_first_interactions_model(monkeypatch):
     client = FakeClient(["A grounded explanation."])
     _patch_client(monkeypatch, client)
     monkeypatch.setattr(
-        ai_explainer, "_model_candidates", lambda: ("gemini-3.5-flash-lite",)
+        ai_explainer, "_model_candidates", lambda: ("gemini-3.8-flash",)
     )
 
     text, model = ai_explainer.generate_gemini_text("Explain these metrics.")
 
     assert text == "A grounded explanation."
-    assert model == "gemini-3.5-flash-lite"
-    assert client.models.calls[0]["model"] == "gemini-3.5-flash-lite"
-    assert client.models.calls[0]["config"]["max_output_tokens"] == 700
+    assert model == "gemini-3.8-flash"
+    call = client.interactions.calls[0]
+    assert call["model"] == "gemini-3.8-flash"
+    assert call["generation_config"]["max_output_tokens"] == 900
+    assert call["generation_config"]["thinking_level"] == "low"
+    assert call["store"] is False
     assert client.closed is True
 
 
@@ -57,16 +60,16 @@ def test_generate_falls_back_when_primary_model_is_unavailable(monkeypatch):
     monkeypatch.setattr(
         ai_explainer,
         "_model_candidates",
-        lambda: ("retired-model", "gemini-3.8-flash"),
+        lambda: ("retired-model", "gemini-3.5-flash-lite"),
     )
 
     text, model = ai_explainer.generate_gemini_text("Explain this.")
 
     assert text == "Fallback explanation."
-    assert model == "gemini-3.8-flash"
-    assert [call["model"] for call in client.models.calls] == [
+    assert model == "gemini-3.5-flash-lite"
+    assert [call["model"] for call in client.interactions.calls] == [
         "retired-model",
-        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
     ]
     assert client.closed is True
 
@@ -80,14 +83,14 @@ def test_generate_uses_one_bounded_fallback_after_temporary_failure(monkeypatch)
     monkeypatch.setattr(
         ai_explainer,
         "_model_candidates",
-        lambda: ("gemini-3.5-flash-lite", "gemini-3.8-flash"),
+        lambda: ("gemini-3.8-flash", "gemini-3.5-flash-lite"),
     )
 
     text, model = ai_explainer.generate_gemini_text("Explain this.")
 
     assert text == "Recovered explanation."
-    assert model == "gemini-3.8-flash"
-    assert len(client.models.calls) == 2
+    assert model == "gemini-3.5-flash-lite"
+    assert len(client.interactions.calls) == 2
     assert client.closed is True
 
 
@@ -100,14 +103,14 @@ def test_generate_falls_back_after_quota_error(monkeypatch):
     monkeypatch.setattr(
         ai_explainer,
         "_model_candidates",
-        lambda: ("limited-model", "gemini-3.8-flash"),
+        lambda: ("limited-model", "gemini-3.5-flash-lite"),
     )
 
     text, model = ai_explainer.generate_gemini_text("Explain this.")
 
     assert text == "Fallback explanation."
-    assert model == "gemini-3.8-flash"
-    assert len(client.models.calls) == 2
+    assert model == "gemini-3.5-flash-lite"
+    assert len(client.interactions.calls) == 2
     assert client.closed is True
 
 
@@ -117,13 +120,13 @@ def test_authentication_failure_stops_without_trying_other_models(monkeypatch):
     monkeypatch.setattr(
         ai_explainer,
         "_model_candidates",
-        lambda: ("gemini-3.5-flash-lite", "gemini-3.8-flash"),
+        lambda: ("gemini-3.8-flash", "gemini-3.5-flash-lite"),
     )
 
     with pytest.raises(RuntimeError, match="Check the API key"):
         ai_explainer.generate_gemini_text("Explain this.")
 
-    assert len(client.models.calls) == 1
+    assert len(client.interactions.calls) == 1
     assert client.closed is True
 
 
@@ -143,7 +146,7 @@ def test_model_override_is_first_and_fallback_remains_available(monkeypatch):
 
     candidates = ai_explainer._model_candidates()
 
-    assert candidates == ("custom-model", "gemini-3.8-flash")
+    assert candidates == ("custom-model", "gemini-3.5-flash-lite")
 
 
 def test_quota_error_detector_recognises_http_429():
