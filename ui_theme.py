@@ -699,8 +699,6 @@ def apply_theme():
             .hero { padding: 21px 18px !important; border-radius: 17px !important; }
             .hero-title { font-size: clamp(25px, 7vw, 32px) !important; line-height: 1.14 !important; }
             .hero-subtitle { font-size: 13px !important; }
-            .hero-badges { gap: 6px !important; }
-            .hero-badge { font-size: 10px !important; padding: 6px 9px !important; }
             .section-card { padding: 15px !important; }
             .metric-card { min-height: 0 !important; padding: 14px !important; }
             .metric-value { font-size: clamp(18px, 5vw, 23px) !important; }
@@ -1110,12 +1108,6 @@ def hero(title="Loan Approval Prediction", subtitle="A data-driven machine-learn
             <div class="hero-kicker">🇮🇳 BHARAT LOAN AI</div>
             <div class="hero-title">{safe_title}</div>
             <div class="hero-subtitle">{html.escape(str(subtitle))}</div>
-            <div class="hero-badges">
-                <span class="hero-badge">⚡ MODEL INSIGHTS</span>
-                <span class="hero-badge">🛡️ RESPONSIBLE ML</span>
-                <span class="hero-badge">📊 ENSEMBLE LEARNING</span>
-                <span class="hero-badge">🤖 GEMINI EXPLANATION</span>
-            </div>
         </div>
         """,
         unsafe_allow_html=True,
