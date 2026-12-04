@@ -291,8 +291,14 @@ fig, ax = plt.subplots(figsize=(9, 7))
 fig.patch.set_facecolor("#0b1d2e")
 ax.set_facecolor("#0b1d2e")
 for name, (fpr, tpr, auc_value) in st.session_state["experiment_roc"].items():
-    model_colors = ["#4C78A8","#F2A541","#56B4A9","#B279A2","#E06C75"]
-    color = model_colors[list(models).index(name)]
+    model_colors = {
+        "Decision Tree": "#4C78A8",
+        "Bagging": "#F2A541",
+        "Random Forest": "#56B4A9",
+        "AdaBoost": "#B279A2",
+        "Gradient Boosting": "#E06C75",
+    }
+    color = model_colors[name]
     ax.plot(fpr, tpr, label=f"{name} (AUC={auc_value:.3f})", color=color, linewidth=2.2)
 ax.plot([0, 1], [0, 1], linestyle="--", color="#91a8be")
 ax.set_xlabel("False Positive Rate", color="#eaf3ff")
