@@ -121,4 +121,4 @@ with st.expander("HOW TO INTERPRET THESE RESULTS"):
         """
     )
 
-st.caption("This academic project does not represent a real financial institution.")
+st.caption("This machine-learning demonstration does not represent a real financial institution.")
