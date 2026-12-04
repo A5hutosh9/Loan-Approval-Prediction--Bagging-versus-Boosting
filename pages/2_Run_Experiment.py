@@ -292,7 +292,7 @@ fig.patch.set_facecolor("#0b1d2e")
 ax.set_facecolor("#0b1d2e")
 for name, (fpr, tpr, auc_value) in st.session_state["experiment_roc"].items():
     model_colors = ["#4C78A8","#F2A541","#56B4A9","#B279A2","#E06C75"]
-    color = model_colors[list(models).keys().__iter__().__next__() == name and 0 or list(models).index(name)]
+    color = model_colors[list(models).index(name)]
     ax.plot(fpr, tpr, label=f"{name} (AUC={auc_value:.3f})", color=color, linewidth=2.2)
 ax.plot([0, 1], [0, 1], linestyle="--", color="#91a8be")
 ax.set_xlabel("False Positive Rate", color="#eaf3ff")
