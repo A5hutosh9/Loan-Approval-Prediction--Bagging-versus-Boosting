@@ -32,7 +32,7 @@ hero(
     "Run Experiment",
     "Upload a binary-classification dataset and compare five models using stratified cross-validation.",
 )
-st.caption("PAGE 03 · CUSTOM MODEL EXPERIMENT")
+
 
 uploaded_file = st.file_uploader("UPLOAD CSV DATASET", type=["csv"], key="experiment_csv")
 
@@ -170,7 +170,7 @@ models = {
 results_df = st.session_state.get("experiment_results")
 
 if results_df is None:
-    if st.button("🚀 RUN EXPERIMENT", type="primary", use_container_width=True):
+    if st.button("Run experiment", type="primary", use_container_width=True):
         if len(X) < 20:
             st.error("Dataset is too small for a meaningful experiment (minimum 20 rows).")
             st.stop()
