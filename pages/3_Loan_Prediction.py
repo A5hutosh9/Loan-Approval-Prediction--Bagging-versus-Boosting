@@ -17,6 +17,7 @@ from model_explainer import (
     FEATURE_COLUMNS,
     build_local_explanation_summary,
     compute_local_shap_explanation,
+    validate_gemini_prediction_explanation,
 )
 from utils import load_repository_dataset
 
@@ -267,7 +268,7 @@ if result:
                             input_data=input_frame,
                             reference_data=reference_data,
                             background_size=20,
-                            permutations=2,
+                            permutations=8,
                         )
 
                     st.session_state["loan_shap_details"] = shap_details
@@ -278,68 +279,89 @@ if result:
                 st.session_state.pop("loan_ai_error", None)
 
                 if api_key:
-                    positive_factors = sorted(
-                        (item for item in shap_details["features"] if item["impact"] > 1e-8),
-                        key=lambda item: item["impact"],
+                    ranked_features = sorted(
+                        shap_details["features"],
+                        key=lambda item: abs(item["impact"]),
                         reverse=True,
-                    )[:3]
-                    negative_factors = sorted(
-                        (item for item in shap_details["features"] if item["impact"] < -1e-8),
-                        key=lambda item: item["impact"],
-                    )[:3]
-                    selected_factors = positive_factors + negative_factors
+                    )
                     attribution_lines = "\n".join(
-                        f"- {item['feature']} = {item['value']}: "
-                        f"{item['impact_percentage_points']:+.2f} percentage points"
-                        for item in selected_factors
-                    ) or "- No material positive or negative SHAP contributions were measured."
+                        f"- {item['feature']} | applicant value: {item['value']} | "
+                        f"SHAP impact: {item['impact_percentage_points']:+.2f} percentage points "
+                        f"({'raises' if item['impact'] > 0 else 'lowers' if item['impact'] < 0 else 'no material change to'} "
+                        "the model's approval estimate)"
+                        for item in ranked_features
+                    )
+                    net_change_pp = (
+                        shap_details["model_probability"] - shap_details["base_probability"]
+                    ) * 100.0
+                    applicant_values = "\n".join(
+                        f"- {name}: {value}"
+                        for name, value in result["input_values"].items()
+                    )
                     prompt = f"""
 ROLE
-You are a careful explainable-AI guide for a machine-learning portfolio demonstration.
+Write a precise, readable explanation of one saved machine-learning model prediction.
+You are explaining measured evidence to a student who understands basic machine learning.
 
-PREDICTION FACTS — DO NOT CHANGE THEM
+FACTS THAT MUST BE REPORTED EXACTLY
 Predicted class: {result["predicted_label"]}
-Approval probability from the saved model: {result["approval_probability"]:.1%}
-Rejection probability from the saved model: {result["rejection_probability"]:.1%}
-SHAP reference baseline approval probability: {shap_details["base_probability"]:.1%}
-SHAP reconstructed approval probability: {shap_details["reconstructed_probability"]:.1%}
-Number of reference rows used: {shap_details["reference_rows"]}
+Approval probability: {result["approval_probability"]:.1%}
+Rejection probability: {result["rejection_probability"]:.1%}
+SHAP reference baseline: {shap_details["base_probability"]:.1%}
+SHAP model estimate: {shap_details["model_probability"]:.1%}
+Net movement from baseline: {net_change_pp:+.2f} percentage points
+SHAP reconstruction difference: {shap_details["additivity_error"]:.2%}
+Number of reference records: {shap_details["reference_rows"]}
 
-MEASURED LOCAL SHAP CONTRIBUTIONS
-A positive contribution moves this model's approval probability upward relative to its
-reference baseline. A negative contribution moves it downward. The following figures
-are measured SHAP values in percentage points, not causal effects:
+APPLICANT INPUTS
+{applicant_values}
+
+ALL MEASURED SHAP CONTRIBUTIONS, RANKED BY ABSOLUTE SIZE
+A positive SHAP contribution raises this model's approval estimate from the reference
+baseline; a negative contribution lowers it. Each value is in percentage points:
 {attribution_lines}
 
-TASK
-Explain this one prediction using these sections:
-1. Prediction: state the predicted class and the two supplied probabilities.
-2. Main factors pushing the estimate upward: explain the strongest positive SHAP
-   contributions, using the actual feature values and signed percentage-point values.
-3. Main factors pushing the estimate downward: explain the strongest negative SHAP
-   contributions in the same way.
-4. How to interpret this: explain that the SHAP values add from the reference baseline
-   to the current model estimate, and describe them as local model attributions.
+WRITE THE EXPLANATION WITH THESE EXACT HEADINGS
+### Prediction
+State the predicted class, approval probability, and rejection probability. Explain
+briefly that these are outputs of the saved model.
 
-STRICT RULES
-- Use only the supplied prediction and SHAP evidence. Do not invent model rules,
-  feature thresholds, CIBIL cut-offs, causes, banking standards, or external facts.
-- Do not say a feature caused the outcome. Say it pushed the model estimate up or down
-  relative to the reference baseline.
-- Do not describe the applicant as creditworthy, uncreditworthy, safe, or risky.
-- Do not call the displayed project risk band an official risk grade.
-- Explain the strongest two or three positive and negative contributions; do not
-  simply list every input field.
-- State that correlated inputs may share attribution and that results depend on the
-  reference data.
-- Use simple professional English for a technical reviewer.
-- Keep the explanation under 200 words and return only the explanation.
+### What pushed the estimate upward
+Discuss the two or three largest positive SHAP contributions. For each one, name the
+feature, repeat its actual applicant value, and explain the signed percentage-point
+contribution in plain English. Do not claim a causal or universal relationship.
+
+### What pushed the estimate downward
+Discuss the two or three largest negative contributions in the same way. If there are
+no material contributions in a direction, say so plainly rather than inventing factors.
+
+### How to interpret the result
+Explain the reference baseline and net movement. Clarify that SHAP apportions this
+model's prediction relative to the selected reference records. Correlated inputs can
+share attribution, and a different reference sample or model may give different values.
+
+RULES
+- Use only the facts above. Do not invent cut-offs, lending rules, thresholds, causes,
+  industry standards, or facts about the applicant beyond the supplied inputs.
+- Do not omit or alter the predicted class or either probability. Copy them exactly.
+- Never call a positive SHAP contribution proof that a feature is good, or a negative
+  contribution proof that a feature is bad. Describe only how this model moved.
+- Do not call the probability a chance of repayment or a real bank approval decision.
+- Do not interpret the illustrative project risk band as a formal risk grade.
+- Do not write a generic introduction, conclusion, disclaimer paragraph, or sales pitch.
+- Use clear, direct language and short paragraphs. Aim for 150–220 words.
 """
                     try:
-                        with st.spinner("Gemini is writing the SHAP-based explanation..."):
+                        with st.spinner("Explaining the measured feature contributions..."):
                             explanation, model_used = generate_gemini_text(
-                                prompt, api_key=api_key, max_output_tokens=600
+                                prompt, api_key=api_key, max_output_tokens=1100
                             )
+                        explanation = validate_gemini_prediction_explanation(
+                            explanation,
+                            predicted_label=result["predicted_label"],
+                            approval_probability=result["approval_probability"],
+                            rejection_probability=result["rejection_probability"],
+                        )
                         st.session_state["loan_ai_explanation"] = explanation
                         st.session_state["loan_ai_model"] = model_used
                         st.session_state["loan_ai_source"] = f"GEMINI + SHAP · {model_used}"
