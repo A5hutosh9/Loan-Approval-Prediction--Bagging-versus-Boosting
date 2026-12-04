@@ -11,7 +11,7 @@ hero(
     "Fairness Analysis",
     "Review descriptive model metrics across education and self-employment groups.",
 )
-st.caption("PAGE 05 · FAIRNESS REVIEW")
+
 
 st.info(
     "**DATASET:** loan_approval_dataset.csv — 4,269 rows × 13 columns. "
