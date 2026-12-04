@@ -36,7 +36,7 @@ hero(
 
 st.caption("PAGE 04 · APPLICANT PREDICTION")
 st.info(
-    "Academic demonstration only. This model output is not a real bank decision, "
+    "Educational demonstration only. This model output is not a real bank decision, "
     "credit assessment, or financial recommendation."
 )
 
@@ -272,7 +272,7 @@ if result:
                     )
                     prompt = f"""
 ROLE
-You are a careful explainable-AI tutor for a college machine-learning project.
+You are a careful explainable-AI guide for a machine-learning portfolio demonstration.
 
 PREDICTION FACTS — DO NOT CHANGE THEM
 Predicted class: {result["predicted_label"]}
@@ -309,7 +309,7 @@ STRICT RULES
   simply list every input field.
 - State that correlated inputs may share attribution and that results depend on the
   reference data.
-- Use simple professional English for a college project evaluator.
+- Use simple professional English for a technical reviewer.
 - Keep the explanation under 200 words and return only the explanation.
 """
                     try:
@@ -445,7 +445,7 @@ st.markdown(
       <div class="workflow-step"><div class="workflow-num">3</div><div class="workflow-title">MODEL PREDICTION</div><div class="workflow-text">The saved ensemble model returns a class and probabilities.</div></div>
       <div class="workflow-step"><div class="workflow-num">4</div><div class="workflow-title">SHAP + GEMINI</div><div class="workflow-text">SHAP measures local feature contributions; Gemini explains the measured evidence.</div></div>
     </div>
-    <div class="footer-card">🇮🇳 <b>BHARAT LOAN AI</b> · ACADEMIC PROJECT · NOT A REAL FINANCIAL INSTITUTION</div>
+    <div class="footer-card">🇮🇳 <b>BHARAT LOAN AI</b> · INDEPENDENT ML PROJECT · NOT A REAL FINANCIAL INSTITUTION</div>
     """,
     unsafe_allow_html=True,
 )
