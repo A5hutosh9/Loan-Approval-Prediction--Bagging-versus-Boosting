@@ -9,12 +9,12 @@ sidebar_brand()
 st.sidebar.markdown("---")
 
 hero("Bharat Loan AI", "Loan approval prediction with Bagging, Boosting, and an optional Gemini explanation.")
-st.caption("PAGE 01 · PROJECT OVERVIEW")
+
 
 df = load_repository_dataset()
 rows_label = f"{df.shape[0]:,}" if df is not None else "Unavailable"
 
-st.markdown("## PROJECT AT A GLANCE")
+st.markdown("## Project overview")
 st.write(
     "Explore the dataset, compare ensemble strategies, run a custom experiment, "
     "or test an applicant using the saved model."
@@ -45,7 +45,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.markdown("## EXPLORE THE APPLICATION")
+st.markdown("## Explore the app")
 items = st.columns(3)
 with items[0]:
     st.markdown("### BAGGING VS BOOSTING")
@@ -67,7 +67,7 @@ st.markdown(
       <div class="workflow-step"><div class="workflow-num">1</div><div class="workflow-title">APPLICANT INPUT</div><div class="workflow-text">Provide the financial and applicant features.</div></div>
       <div class="workflow-step"><div class="workflow-num">2</div><div class="workflow-title">PREPROCESSING</div><div class="workflow-text">The saved pipeline prepares the input features.</div></div>
       <div class="workflow-step"><div class="workflow-num">3</div><div class="workflow-title">MODEL INFERENCE</div><div class="workflow-text">The ensemble produces a class prediction and probabilities.</div></div>
-      <div class="workflow-step"><div class="workflow-num">4</div><div class="workflow-title">AI EXPLANATION</div><div class="workflow-text">Gemini can optionally explain the model output.</div></div>
+      <div class="workflow-step"><div class="workflow-num">4</div><div class="workflow-title">Model explanation</div><div class="workflow-text">Gemini can optionally explain the model output.</div></div>
     </div>
     <div class="footer-card">🇮🇳 <b>BHARAT LOAN AI</b></div>
     """,
