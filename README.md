@@ -1,8 +1,8 @@
-# Loan Approval Prediction: Bagging vs. Boosting
+# Bharat Loan AI
 
-**Independent Machine Learning Project**
+**Loan Approval Prediction using Bagging and Boosting**
 
-An independent machine-learning project comparing ensemble classification methods on a loan-approval dataset. The project includes a multi-page Streamlit app, a saved prediction pipeline, an experiment runner, local SHAP explanations, and optional Gemini-generated narration.
+A machine-learning application comparing ensemble classification methods on a loan-approval dataset. It includes a multi-page Streamlit app, a saved prediction pipeline, an experiment runner, local SHAP explanations, and optional Gemini-generated narration. The project includes a multi-page Streamlit app, a saved prediction pipeline, an experiment runner, local SHAP explanations, and optional Gemini-generated narration.
 
 [![Open the Streamlit app](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://loan-approval-prediction-bagging-vs-boosting.streamlit.app)
 [![Python quality checks](https://github.com/A5hutosh9/Loan-Approval-Prediction--Bagging-versus-Boosting/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/A5hutosh9/Loan-Approval-Prediction--Bagging-versus-Boosting/actions/workflows/ci.yml)
