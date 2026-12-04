@@ -1,22 +1,18 @@
-"""Shared, resilient Gemini helper for optional AI explanations."""
+"""Shared, bounded-latency Gemini helper for optional AI explanations."""
 import logging
 import os
 import re
-import time
 
 import streamlit as st
 
 logger = logging.getLogger(__name__)
 
-# Prefer Google's current stable general-purpose model. Keep stable fallbacks so
-# a model retirement or temporary model-specific limit does not disable AI help.
-DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
-GEMINI_FALLBACK_MODELS = (
-    "gemini-3.8-flash",
-    "gemini-3.5-flash-lite",
-)
-TRANSIENT_STATUS_CODES = {500, 502, 503, 504}
+# Google's stable Flash-Lite model is tuned for speed and cost efficiency.
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FALLBACK_MODELS = ("gemini-3.8-flash",)
+TRANSIENT_STATUS_CODES = {408, 500, 502, 503, 504}
 MODEL_UNAVAILABLE_STATUS_CODES = {404}
+GEMINI_REQUEST_TIMEOUT_MS = 18000
 
 
 def _read_setting(name, default=""):
@@ -40,15 +36,28 @@ def _model_candidates():
 
 
 def _create_gemini_client(api_key):
-    """Create the current Google Gen AI client using its recommended API."""
+    """Create a client with a bounded request timeout and SDK retries disabled."""
     try:
         from google import genai
+        from google.genai import types
     except ImportError as error:
         raise RuntimeError(
             "The Google Gen AI SDK is not installed. Rebuild the app from "
             "requirements.txt so google-genai is installed."
         ) from error
-    return genai.Client(api_key=api_key)
+
+    http_options = types.HttpOptions(
+        timeout=GEMINI_REQUEST_TIMEOUT_MS,
+        retry_options=types.HttpRetryOptions(
+            attempts=1,
+            initial_delay=0.5,
+            max_delay=1.0,
+            exp_base=2.0,
+            jitter=0.0,
+            http_status_codes=[],
+        ),
+    )
+    return genai.Client(api_key=api_key, http_options=http_options)
 
 
 def _status_code(error):
@@ -73,13 +82,8 @@ def is_quota_error(error):
     return _status_code(error) == 429 or any(
         token in message
         for token in (
-            "quota",
-            "resource_exhausted",
-            "daily limit",
-            "billing",
-            "too_many_requests",
-            "rate_limit",
-            "rate limit",
+            "quota", "resource_exhausted", "daily limit", "billing",
+            "too_many_requests", "rate_limit", "rate limit",
         )
     )
 
@@ -88,17 +92,11 @@ def _is_model_unavailable(error):
     message = str(error).lower()
     return (
         _status_code(error) in MODEL_UNAVAILABLE_STATUS_CODES
-        or any(
-            token in message
-            for token in (
-                "model_not_found",
-                "model not found",
-                "unknown model",
-                "unsupported model",
-                "model is not available",
-                "not supported in this api version",
-            )
-        )
+        or any(token in message for token in (
+            "model_not_found", "model not found", "unknown model",
+            "unsupported model", "model is not available",
+            "not supported in this api version",
+        ))
     )
 
 
@@ -106,17 +104,10 @@ def _is_transient_error(error):
     message = str(error).lower()
     return (
         _status_code(error) in TRANSIENT_STATUS_CODES
-        or any(
-            token in message
-            for token in (
-                "timeout",
-                "timed out",
-                "connection reset",
-                "temporarily unavailable",
-                "service unavailable",
-                "overloaded",
-            )
-        )
+        or any(token in message for token in (
+            "timeout", "timed out", "connection reset",
+            "temporarily unavailable", "service unavailable", "overloaded",
+        ))
     )
 
 
@@ -128,10 +119,11 @@ def _safe_error_message(error, api_key):
 
 def generate_gemini_text(prompt, api_key=None, max_output_tokens=700):
     """
-    Generate text using the Gemini Interactions API.
+    Generate text through Gemini's standard generateContent endpoint.
 
-    A configurable stable primary model is tried first, followed by stable
-    fallbacks. Transient provider/network failures are retried with backoff.
+    Each model is attempted once with an 18-second request timeout. Only
+    model-specific, quota, or transient failures trigger one fallback attempt;
+    this prevents nested retry loops from leaving Streamlit spinning.
     """
     key = (api_key or get_gemini_api_key()).strip()
     if not key:
@@ -144,57 +136,51 @@ def generate_gemini_text(prompt, api_key=None, max_output_tokens=700):
     failures = []
     try:
         for model_name in _model_candidates():
-            for attempt in range(3):
-                try:
-                    interaction = client.interactions.create(
-                        model=model_name,
-                        input=prompt,
-                        generation_config={
-                            "temperature": 0.25,
-                            "max_output_tokens": max_output_tokens,
-                        },
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config={
+                        "temperature": 0.2,
+                        "max_output_tokens": max_output_tokens,
+                    },
+                )
+                response_text = getattr(response, "text", None)
+                if response_text and response_text.strip():
+                    return response_text.strip(), model_name
+                failures.append(f"{model_name}: Gemini returned an empty response.")
+                break
+
+            except Exception as error:
+                details = _safe_error_message(error, key)
+                failures.append(f"{model_name}: {details}")
+                status = _status_code(error)
+
+                if _is_model_unavailable(error) or is_quota_error(error) or _is_transient_error(error):
+                    logger.warning(
+                        "Gemini model %s failed; trying the bounded fallback: %s",
+                        model_name,
+                        details,
                     )
-                    response_text = getattr(interaction, "output_text", None)
-                    if response_text and response_text.strip():
-                        return response_text.strip(), model_name
+                    continue
 
-                    failures.append(f"{model_name}: Gemini returned an empty response.")
-                    break
+                if status in (400, 401, 403):
+                    raise RuntimeError(
+                        "Gemini request was rejected. Check the API key, Gemini API "
+                        f"access, and request settings. Details: {details}"
+                    ) from error
 
-                except Exception as error:
-                    details = _safe_error_message(error, key)
-                    failures.append(f"{model_name}: {details}")
-                    status = _status_code(error)
-
-                    # Retry temporary service/network failures on the same model.
-                    if _is_transient_error(error) and attempt < 2:
-                        time.sleep(2 ** attempt)
-                        continue
-
-                    # A model-specific 404/429 or unavailable model can be
-                    # recovered by trying the next stable model in the list.
-                    if _is_model_unavailable(error) or is_quota_error(error):
-                        break
-
-                    # Authentication, permission, malformed request and other
-                    # non-transient errors will not be fixed by changing models.
-                    if status in (400, 401, 403) or not _is_transient_error(error):
-                        raise RuntimeError(
-                            "Gemini request failed. Check the API key, Gemini API "
-                            f"access, and request settings. Details: {details}"
-                        ) from error
-
-            # Try the next configured model after a model-specific failure.
-            continue
+                raise RuntimeError("Gemini request failed. Details: " + details) from error
     finally:
         close = getattr(client, "close", None)
         if callable(close):
             close()
 
-    details = " | ".join(failures[-6:])
+    details = " | ".join(failures[-3:])
     raise RuntimeError(
-        "Gemini could not complete the request with the configured model or its "
-        f"fallbacks. Check model access and quota, then retry. Details: {details}"
+        "Gemini could not complete the request within the bounded retry policy. "
+        "Check the API status, model access, and quota, then retry. Details: "
+        + details
     )
 
 
