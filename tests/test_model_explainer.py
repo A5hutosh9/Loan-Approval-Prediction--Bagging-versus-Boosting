@@ -140,3 +140,48 @@ def test_gemini_explanation_validator_rejects_missing_probability():
             approval_probability=0.82,
             rejection_probability=0.18,
         )
+
+
+
+def test_local_experiment_explanation_compares_metrics_and_reports_limits():
+    import pandas as pd
+
+    from ai_explainer import build_local_experiment_explanation
+
+    results = pd.DataFrame(
+        [
+            {
+                "Model": "Bagging",
+                "Train Accuracy": 0.99,
+                "Validation Accuracy": 0.97,
+                "Train F1": 0.98,
+                "Validation F1": 0.96,
+                "Train ROC-AUC": 0.995,
+                "Validation ROC-AUC": 0.99,
+                "Accuracy Gap": 0.02,
+            },
+            {
+                "Model": "Gradient Boosting",
+                "Train Accuracy": 0.985,
+                "Validation Accuracy": 0.975,
+                "Train F1": 0.985,
+                "Validation F1": 0.97,
+                "Train ROC-AUC": 0.99,
+                "Validation ROC-AUC": 0.992,
+                "Accuracy Gap": 0.01,
+            },
+        ]
+    )
+
+    explanation = build_local_experiment_explanation(
+        results, 200, 8, "loan_status"
+    )
+
+    assert "Bagging" in explanation
+    assert "Gradient Boosting" in explanation
+    assert "Accuracy" in explanation
+    assert "F1-score" in explanation
+    assert "ROC-AUC" in explanation
+    assert "cross-validation" in explanation
+    assert "not independent external validation" in explanation
+    assert "positive class (class 1)" in explanation
