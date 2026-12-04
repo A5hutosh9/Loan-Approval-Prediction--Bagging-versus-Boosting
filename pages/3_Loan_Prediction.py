@@ -11,6 +11,7 @@ from ai_explainer import (
     generate_gemini_text,
     get_gemini_api_key,
     is_quota_error,
+    gemini_user_message,
 )
 from ui_theme import apply_theme, sidebar_brand, hero
 from model_explainer import (
@@ -378,12 +379,16 @@ RULES
         explanation = st.session_state.get("loan_ai_explanation")
 
         if st.session_state.get("loan_ai_error"):
-            with st.expander("Explanation diagnostic", expanded=True):
+            explanation_error = st.session_state["loan_ai_error"]
+            if explanation and st.session_state.get("loan_ai_source") == "LOCAL SHAP":
+                st.info(gemini_user_message(explanation_error))
+            else:
                 st.warning(
-                    "One explanation step failed. The diagnostic below is included to make "
-                    "the actual problem visible instead of silently returning a generic message."
+                    "The local feature explanation could not be calculated. "
+                    "Please try again; the technical details are available below."
                 )
-                st.code(st.session_state["loan_ai_error"])
+            with st.expander("Technical details (optional)", expanded=False):
+                st.code(explanation_error)
 
         if explanation:
             with st.container(border=True):
