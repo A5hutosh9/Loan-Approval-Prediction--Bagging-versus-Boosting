@@ -291,7 +291,7 @@ fig, ax = plt.subplots(figsize=(9, 7))
 fig.patch.set_facecolor("#0b1d2e")
 ax.set_facecolor("#0b1d2e")
 for name, (fpr, tpr, auc_value) in st.session_state["experiment_roc"].items():
-    ax.plot(fpr, tpr, label=f"{name} (AUC={auc_value:.3f})
+    ax.plot(fpr, tpr, label=f"{name} (AUC={auc_value:.3f})")
 ax.plot([0, 1], [0, 1], linestyle="--", color="#91a8be")
 ax.set_xlabel("False Positive Rate", color="#eaf3ff")
 ax.set_ylabel("True Positive Rate", color="#eaf3ff")
