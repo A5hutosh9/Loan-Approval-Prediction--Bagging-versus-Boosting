@@ -72,7 +72,7 @@ def _status_code(error):
                 return int(value)
         except (TypeError, ValueError):
             pass
-    match = re.search(r"\\b(400|401|403|404|408|409|429|500|502|503|504)\\b", str(error))
+    match = re.search(r"\b(400|401|403|404|408|409|429|500|502|503|504)\b", str(error))
     return int(match.group(1)) if match else None
 
 
