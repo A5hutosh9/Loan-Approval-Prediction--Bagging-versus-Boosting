@@ -149,7 +149,8 @@ def build_local_experiment_explanation(
     required = ["Model"]
     for _, validation_column, train_column in metric_specs:
         required.extend((validation_column, train_column))
-    required.append("Accuracy Gap")
+    gap_columns = ("Accuracy Gap", "F1 Gap", "ROC-AUC Gap")
+    required.extend(gap_columns)
     missing = [column for column in required if column not in results_df.columns]
     if missing:
         raise ValueError(
@@ -184,22 +185,29 @@ def build_local_experiment_explanation(
         [
             "",
             "### Training and validation",
-            "Accuracy gaps (training accuracy minus validation accuracy):",
+            "The gaps below are training scores minus validation scores:",
         ]
     )
+    gap_specs = (
+        ("Accuracy", "Accuracy Gap"),
+        ("F1", "F1 Gap"),
+        ("ROC-AUC", "ROC-AUC Gap"),
+    )
     for _, row in results_df.iterrows():
-        gap = float(row["Accuracy Gap"])
-        direction = (
-            "training was higher"
-            if gap > 1e-12
-            else "validation was higher"
-            if gap < -1e-12
-            else "the scores were equal"
-        )
-        lines.append(
-            f"- **{row['Model']}:** {gap * 100:+.2f} percentage points "
-            f"({direction})."
-        )
+        comparisons = []
+        for metric_name, gap_column in gap_specs:
+            gap = float(row[gap_column])
+            direction = (
+                "train higher"
+                if gap > 1e-12
+                else "validation higher"
+                if gap < -1e-12
+                else "equal"
+            )
+            comparisons.append(
+                f"{metric_name} {gap * 100:+.2f} pp ({direction})"
+            )
+        lines.append(f"- **{row['Model']}:** " + "; ".join(comparisons) + ".")
 
     gaps = results_df["Accuracy Gap"].astype(float)
     largest_gap_index = gaps.abs().idxmax()
