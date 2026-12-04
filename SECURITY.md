@@ -1,6 +1,6 @@
 # Security and Privacy Notes
 
-This repository is an academic demonstration. Do not use it to make real lending or credit decisions.
+This repository is an educational machine-learning demonstration. Do not use it to make real lending or credit decisions.
 
 ## API keys
 
