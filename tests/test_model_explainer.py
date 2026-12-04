@@ -159,6 +159,8 @@ def test_local_experiment_explanation_compares_metrics_and_reports_limits():
                 "Train ROC-AUC": 0.995,
                 "Validation ROC-AUC": 0.99,
                 "Accuracy Gap": 0.02,
+                "F1 Gap": 0.02,
+                "ROC-AUC Gap": 0.005,
             },
             {
                 "Model": "Gradient Boosting",
@@ -169,6 +171,8 @@ def test_local_experiment_explanation_compares_metrics_and_reports_limits():
                 "Train ROC-AUC": 0.99,
                 "Validation ROC-AUC": 0.992,
                 "Accuracy Gap": 0.01,
+                "F1 Gap": 0.015,
+                "ROC-AUC Gap": -0.002,
             },
         ]
     )
@@ -182,6 +186,8 @@ def test_local_experiment_explanation_compares_metrics_and_reports_limits():
     assert "Accuracy" in explanation
     assert "F1-score" in explanation
     assert "ROC-AUC" in explanation
+    assert "F1 +2.00 pp" in explanation
+    assert "ROC-AUC +0.50 pp" in explanation
     assert "cross-validation" in explanation
     assert "not independent external validation" in explanation
     assert "positive class (class 1)" in explanation
