@@ -1,4 +1,4 @@
-"""Shared, bounded-latency Gemini helper for optional AI explanations."""
+"""Bounded-latency Gemini helper for grounded project explanations."""
 import logging
 import os
 import re
@@ -7,12 +7,12 @@ import streamlit as st
 
 logger = logging.getLogger(__name__)
 
-# Google's stable Flash-Lite model is tuned for speed and cost efficiency.
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
-GEMINI_FALLBACK_MODELS = ("gemini-3.8-flash",)
+# Prefer the stronger Flash model for explanation quality; keep Flash-Lite as fallback.
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_FALLBACK_MODELS = ("gemini-3.5-flash-lite",)
 TRANSIENT_STATUS_CODES = {408, 500, 502, 503, 504}
 MODEL_UNAVAILABLE_STATUS_CODES = {404}
-GEMINI_REQUEST_TIMEOUT_MS = 18000
+GEMINI_REQUEST_TIMEOUT_MS = 25000
 
 
 def _read_setting(name, default=""):
@@ -36,7 +36,7 @@ def _model_candidates():
 
 
 def _create_gemini_client(api_key):
-    """Create a client with a bounded request timeout and SDK retries disabled."""
+    """Create the recommended Google Gen AI client with bounded request time."""
     try:
         from google import genai
         from google.genai import types
@@ -72,7 +72,7 @@ def _status_code(error):
                 return int(value)
         except (TypeError, ValueError):
             pass
-    match = re.search(r"\b(400|401|403|404|408|409|429|500|502|503|504)\b", str(error))
+    match = re.search(r"\\b(400|401|403|404|408|409|429|500|502|503|504)\\b", str(error))
     return int(match.group(1)) if match else None
 
 
@@ -117,13 +117,12 @@ def _safe_error_message(error, api_key):
     return message[:700] or error.__class__.__name__
 
 
-def generate_gemini_text(prompt, api_key=None, max_output_tokens=700):
+def generate_gemini_text(prompt, api_key=None, max_output_tokens=900):
     """
-    Generate text through Gemini's standard generateContent endpoint.
+    Generate text with the recommended Gemini Interactions API.
 
-    Each model is attempted once with an 18-second request timeout. Only
-    model-specific, quota, or transient failures trigger one fallback attempt;
-    this prevents nested retry loops from leaving Streamlit spinning.
+    Each model is tried once with a 25-second request timeout. A single fallback
+    is attempted only for model access, quota, or temporary service errors.
     """
     key = (api_key or get_gemini_api_key()).strip()
     if not key:
@@ -137,19 +136,26 @@ def generate_gemini_text(prompt, api_key=None, max_output_tokens=700):
     try:
         for model_name in _model_candidates():
             try:
-                response = client.models.generate_content(
+                interaction = client.interactions.create(
                     model=model_name,
-                    contents=prompt,
-                    config={
-                        "temperature": 0.2,
+                    input=prompt,
+                    store=False,
+                    generation_config={
+                        "temperature": 0.1,
                         "max_output_tokens": max_output_tokens,
+                        "thinking_level": "low",
                     },
                 )
-                response_text = getattr(response, "text", None)
+                response_text = getattr(interaction, "output_text", None)
                 if response_text and response_text.strip():
                     return response_text.strip(), model_name
-                failures.append(f"{model_name}: Gemini returned an empty response.")
-                break
+
+                status = getattr(interaction, "status", "unknown")
+                errors = getattr(interaction, "errors", None)
+                failures.append(
+                    f"{model_name}: no text returned (interaction status: {status}; errors: {errors})."
+                )
+                continue
 
             except Exception as error:
                 details = _safe_error_message(error, key)
@@ -158,7 +164,7 @@ def generate_gemini_text(prompt, api_key=None, max_output_tokens=700):
 
                 if _is_model_unavailable(error) or is_quota_error(error) or _is_transient_error(error):
                     logger.warning(
-                        "Gemini model %s failed; trying the bounded fallback: %s",
+                        "Gemini model %s failed; trying the single fallback: %s",
                         model_name,
                         details,
                     )
@@ -178,9 +184,8 @@ def generate_gemini_text(prompt, api_key=None, max_output_tokens=700):
 
     details = " | ".join(failures[-3:])
     raise RuntimeError(
-        "Gemini could not complete the request within the bounded retry policy. "
-        "Check the API status, model access, and quota, then retry. Details: "
-        + details
+        "Gemini could not complete the explanation within the bounded retry policy. "
+        "Check model access, API status, and quota. Details: " + details
     )
 
 
