@@ -9,7 +9,7 @@ st.set_page_config(page_title="Ensemble Methods | Bharat Loan AI", page_icon="�
 apply_theme()
 sidebar_brand()
 hero("Ensemble Methods", "A side-by-side study of Bagging and Boosting in loan approval classification.")
-st.caption("PAGE 02 · MODEL COMPARISON")
+
 st.info(
     "**Dataset:** loan_approval_dataset.csv — 4,269 loan applications and 13 columns. "
     "The target is loan_status (Approved/Rejected). Features describe credit, income, "
