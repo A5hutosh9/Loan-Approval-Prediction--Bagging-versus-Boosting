@@ -236,7 +236,7 @@ def compute_local_shap_explanation(
 
 
 def build_local_explanation_summary(details: dict) -> str:
-    """Create a deterministic explanation if Gemini is unavailable."""
+    """Create a clear, deterministic explanation from the measured SHAP values."""
     features = details["features"]
     positive = sorted(
         (item for item in features if item["impact"] > 1e-8),
@@ -252,19 +252,54 @@ def build_local_explanation_summary(details: dict) -> str:
         if not items:
             return "No material contribution in this direction was measured."
         return "; ".join(
-            f"{item['feature']} ({item['value']}) "
-            f"{item['impact_percentage_points']:+.2f} percentage points"
+            f"{item['feature']} (input value: {item['value']}) shifted the model estimate "
+            f"by {item['impact_percentage_points']:+.2f} percentage points"
             for item in items
         )
 
+    baseline = float(details["base_probability"])
+    prediction = float(details["model_probability"])
+    net_change_pp = (prediction - baseline) * 100.0
+
     return (
-        f"The model's average approval estimate for the {details['reference_rows']} "
-        f"reference applicants was {details['base_probability']:.1%}. For this input, "
-        f"the saved model returned an approval estimate of {details['model_probability']:.1%}.\n\n"
-        f"The largest SHAP contributions pushing the estimate upward were: {describe(positive)}.\n\n"
-        f"The largest SHAP contributions pushing the estimate downward were: {describe(negative)}.\n\n"
-        "These are local explanations of how this saved model behaved relative to the "
-        "reference dataset. They are not proof of cause, lending rules, or a real-world "
-        "credit assessment. Correlated inputs can share attribution, and the explanation "
-        "depends on the reference records used."
+        "### Prediction\n"
+        f"The model estimates a {prediction:.1%} probability of approval for this input. "
+        f"The reference baseline is {baseline:.1%}, so the net movement is "
+        f"{net_change_pp:+.2f} percentage points.\n\n"
+        "### Factors that moved the estimate upward\n"
+        f"{describe(positive)}.\n\n"
+        "### Factors that moved the estimate downward\n"
+        f"{describe(negative)}.\n\n"
+        "### How to read this explanation\n"
+        "These SHAP contributions describe how this particular model's estimate differs "
+        "from its reference baseline. They are not causes, lending rules, or evidence that "
+        "an applicant should be approved or rejected. Correlated inputs can share "
+        "contributions, and the result depends on the reference records and SHAP sampling."
     )
+
+
+def validate_gemini_prediction_explanation(
+    explanation: str,
+    *,
+    predicted_label: str,
+    approval_probability: float,
+    rejection_probability: float,
+) -> str:
+    """Reject incomplete Gemini text that omits the actual prediction facts."""
+    text = (explanation or "").strip()
+    if len(text) < 120:
+        raise ValueError("Gemini returned an explanation that is too short to be useful.")
+
+    required_facts = (
+        predicted_label.lower(),
+        f"{approval_probability:.1%}",
+        f"{rejection_probability:.1%}",
+    )
+    missing = [fact for fact in required_facts if fact not in text.lower()]
+    if missing:
+        raise ValueError(
+            "Gemini returned an incomplete explanation and omitted the predicted result "
+            "or one of the model probabilities. The checked local SHAP explanation is "
+            "shown instead."
+        )
+    return text
