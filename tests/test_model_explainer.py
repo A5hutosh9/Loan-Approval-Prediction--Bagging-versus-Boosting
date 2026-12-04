@@ -94,7 +94,8 @@ def test_shap_explanation_reconciles_with_saved_pipeline_probability():
     )
     summary = build_local_explanation_summary(details)
     assert "SHAP contributions" in summary
-    assert "not proof of cause" in summary
+    assert "not causes" in summary
+    assert "reference baseline" in summary
 
 
 def test_shap_explanation_accepts_padded_csv_categories():
@@ -110,3 +111,32 @@ def test_shap_explanation_accepts_padded_csv_categories():
     )
     assert len(details["features"]) == len(FEATURE_COLUMNS)
     assert details["additivity_error"] < 0.02
+
+
+
+def test_gemini_explanation_validator_accepts_prediction_facts():
+    from model_explainer import validate_gemini_prediction_explanation
+
+    text = (
+        "### Prediction\nThe model predicts APPROVED. Approval probability: 82.0%. "
+        "Rejection probability: 18.0%. The remaining sections explain the SHAP evidence."
+    )
+    assert validate_gemini_prediction_explanation(
+        text,
+        predicted_label="APPROVED",
+        approval_probability=0.82,
+        rejection_probability=0.18,
+    ) == text
+
+
+def test_gemini_explanation_validator_rejects_missing_probability():
+    import pytest
+    from model_explainer import validate_gemini_prediction_explanation
+
+    with pytest.raises(ValueError, match="omitted the predicted result"):
+        validate_gemini_prediction_explanation(
+            "The model predicts APPROVED. The supplied feature contributions are discussed here.",
+            predicted_label="APPROVED",
+            approval_probability=0.82,
+            rejection_probability=0.18,
+        )
