@@ -34,9 +34,9 @@ The app loads the serialized artifact using Joblib and supplies a DataFrame cont
 
 ### Local explanation method
 
-For a requested individual prediction, the app uses SHAP's model-agnostic permutation explainer around the complete saved pipeline's Approved-class probability. It uses up to 40 deterministic reference rows from the bundled dataset. Categorical inputs are encoded for the SHAP masker and decoded before calling the original pipeline. The result reports signed contributions in probability units and checks that the baseline plus contributions reconciles with the model output.
+For a requested individual prediction, the app uses SHAP's model-agnostic permutation explainer around the complete saved pipeline's Approved-class probability. It uses up to 20 deterministic reference rows from the bundled dataset and eight permutation rounds in the current application. Categorical inputs are encoded for the SHAP masker and decoded before calling the original pipeline. The result reports signed contributions in probability units and checks that the baseline plus contributions reconciles with the model output.
 
-Gemini is optional and only narrates the measured SHAP evidence. A deterministic local summary remains available when Gemini is unconfigured or unavailable. SHAP contributions are local model attributions, not causal explanations or validated lending rules. Correlated inputs can share attribution, and results depend on the chosen background records and permutation approximation.
+Gemini is optional and only narrates the measured SHAP evidence. The application uses the recommended Interactions API with Gemini 3.8 Flash and a Flash-Lite fallback. A deterministic local summary remains available when Gemini is unconfigured or unavailable. SHAP contributions are local model attributions, not causal explanations or validated lending rules. Correlated inputs can share attribution, and results depend on the chosen background records and permutation approximation.
 
 The repository's experiment page separately constructs preprocessing pipelines for uploaded datasets:
 - numerical columns: median imputation;
