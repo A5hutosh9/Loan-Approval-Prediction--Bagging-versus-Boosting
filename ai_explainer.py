@@ -1,83 +1,200 @@
-"""Shared Gemini helper for optional AI explanations."""
+"""Shared, resilient Gemini helper for optional AI explanations."""
 import logging
 import os
+import re
+import time
+
 import streamlit as st
 
 logger = logging.getLogger(__name__)
 
-# These are stable text-generation models in Google's current Gemini API catalogue.
-GEMINI_MODELS = (
+# Prefer Google's current stable general-purpose model. Keep stable fallbacks so
+# a model retirement or temporary model-specific limit does not disable AI help.
+DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
+GEMINI_FALLBACK_MODELS = (
     "gemini-3.8-flash",
-    "gemini-3.6-flash",
     "gemini-3.5-flash-lite",
 )
+TRANSIENT_STATUS_CODES = {500, 502, 503, 504}
+MODEL_UNAVAILABLE_STATUS_CODES = {404}
+
+
+def _read_setting(name, default=""):
+    """Read one setting from Streamlit Secrets, then environment variables."""
+    try:
+        value = st.secrets.get(name, default)
+    except Exception:
+        value = default
+    return (value or os.environ.get(name, default) or default).strip()
 
 
 def get_gemini_api_key():
     """Read the API key from Streamlit Secrets, then environment variables."""
+    return _read_setting("GEMINI_API_KEY")
+
+
+def _model_candidates():
+    """Build a de-duplicated model fallback list with an optional user override."""
+    preferred = _read_setting("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+    return tuple(dict.fromkeys((preferred, *GEMINI_FALLBACK_MODELS)))
+
+
+def _create_gemini_client(api_key):
+    """Create the current Google Gen AI client using its recommended API."""
     try:
-        key = st.secrets.get("GEMINI_API_KEY", "")
-    except Exception:
-        key = ""
-    return (key or os.environ.get("GEMINI_API_KEY", "")).strip()
+        from google import genai
+    except ImportError as error:
+        raise RuntimeError(
+            "The Google Gen AI SDK is not installed. Rebuild the app from "
+            "requirements.txt so google-genai is installed."
+        ) from error
+    return genai.Client(api_key=api_key)
+
+
+def _status_code(error):
+    """Extract an HTTP status from common Google SDK exception shapes."""
+    for value in (
+        getattr(error, "code", None),
+        getattr(error, "status_code", None),
+        getattr(getattr(error, "response", None), "status_code", None),
+    ):
+        try:
+            if value is not None:
+                return int(value)
+        except (TypeError, ValueError):
+            pass
+    match = re.search(r"\b(400|401|403|404|408|409|429|500|502|503|504)\b", str(error))
+    return int(match.group(1)) if match else None
 
 
 def is_quota_error(error):
+    """Return True for quota/rate-limit failures (including HTTP 429)."""
     message = str(error).lower()
-    return any(token in message for token in (
-        "quota", "resource_exhausted", "daily limit", "billing",
-        "429", "too_many_requests", "rate_limit", "rate limit",
-    ))
+    return _status_code(error) == 429 or any(
+        token in message
+        for token in (
+            "quota",
+            "resource_exhausted",
+            "daily limit",
+            "billing",
+            "too_many_requests",
+            "rate_limit",
+            "rate limit",
+        )
+    )
 
 
-def is_retryable_model_error(error):
+def _is_model_unavailable(error):
     message = str(error).lower()
-    return any(token in message for token in (
-        "503", "service unavailable", "unavailable", "overloaded",
-        "500", "internal server error", "404", "not found",
-        "model_not_found", "unsupported model",
-    ))
+    return (
+        _status_code(error) in MODEL_UNAVAILABLE_STATUS_CODES
+        or any(
+            token in message
+            for token in (
+                "model_not_found",
+                "model not found",
+                "unknown model",
+                "unsupported model",
+                "model is not available",
+                "not supported in this api version",
+            )
+        )
+    )
+
+
+def _is_transient_error(error):
+    message = str(error).lower()
+    return (
+        _status_code(error) in TRANSIENT_STATUS_CODES
+        or any(
+            token in message
+            for token in (
+                "timeout",
+                "timed out",
+                "connection reset",
+                "temporarily unavailable",
+                "service unavailable",
+                "overloaded",
+            )
+        )
+    )
+
+
+def _safe_error_message(error, api_key):
+    """Return useful diagnostics without ever displaying the API key."""
+    message = str(error).replace(api_key, "[redacted]")
+    return message[:700] or error.__class__.__name__
 
 
 def generate_gemini_text(prompt, api_key=None, max_output_tokens=700):
-    """Generate text with a stable Flash model and a small model fallback chain."""
-    from google import genai
-    from google.genai import types
+    """
+    Generate text using the Gemini Interactions API.
 
+    A configurable stable primary model is tried first, followed by stable
+    fallbacks. Transient provider/network failures are retried with backoff.
+    """
     key = (api_key or get_gemini_api_key()).strip()
     if not key:
         raise RuntimeError(
-            "Gemini API key is missing. Add GEMINI_API_KEY in Streamlit App → Settings → Secrets."
+            "Gemini API key is missing. Add GEMINI_API_KEY in Streamlit "
+            "App Settings → Secrets."
         )
 
-    client = genai.Client(api_key=key)
-    last_error = None
+    client = _create_gemini_client(key)
+    failures = []
+    try:
+        for model_name in _model_candidates():
+            for attempt in range(3):
+                try:
+                    interaction = client.interactions.create(
+                        model=model_name,
+                        input=prompt,
+                        generation_config={
+                            "temperature": 0.25,
+                            "max_output_tokens": max_output_tokens,
+                        },
+                    )
+                    response_text = getattr(interaction, "output_text", None)
+                    if response_text and response_text.strip():
+                        return response_text.strip(), model_name
 
-    for model_name in GEMINI_MODELS:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0.25,
-                    max_output_tokens=max_output_tokens,
-                ),
-            )
-            text = getattr(response, "text", None)
-            if text and text.strip():
-                return text.strip(), model_name
-            last_error = RuntimeError(f"{model_name} returned an empty response.")
-        except Exception as error:
-            last_error = error
-            # A quota or credential problem affects the project/key, so stop
-            # instead of wasting calls against more models.
-            if is_quota_error(error) or not is_retryable_model_error(error):
-                raise
+                    failures.append(f"{model_name}: Gemini returned an empty response.")
+                    break
+
+                except Exception as error:
+                    details = _safe_error_message(error, key)
+                    failures.append(f"{model_name}: {details}")
+                    status = _status_code(error)
+
+                    # Retry temporary service/network failures on the same model.
+                    if _is_transient_error(error) and attempt < 2:
+                        time.sleep(2 ** attempt)
+                        continue
+
+                    # A model-specific 404/429 or unavailable model can be
+                    # recovered by trying the next stable model in the list.
+                    if _is_model_unavailable(error) or is_quota_error(error):
+                        break
+
+                    # Authentication, permission, malformed request and other
+                    # non-transient errors will not be fixed by changing models.
+                    if status in (400, 401, 403) or not _is_transient_error(error):
+                        raise RuntimeError(
+                            "Gemini request failed. Check the API key, Gemini API "
+                            f"access, and request settings. Details: {details}"
+                        ) from error
+
+            # Try the next configured model after a model-specific failure.
             continue
+    finally:
+        close = getattr(client, "close", None)
+        if callable(close):
+            close()
 
+    details = " | ".join(failures[-6:])
     raise RuntimeError(
-        "Gemini's available Flash models could not complete the request. "
-        "Please retry later. Details: " + str(last_error)
+        "Gemini could not complete the request with the configured model or its "
+        f"fallbacks. Check model access and quota, then retry. Details: {details}"
     )
 
 
@@ -88,13 +205,18 @@ def render_live_experiment_explanation(results_df, dataset_rows, dataset_columns
 
     api_key = get_gemini_api_key()
     if not api_key:
-        st.info("AI explanations are optional. Add GEMINI_API_KEY in Streamlit Secrets to enable this feature.")
+        st.info(
+            "AI explanations are optional. Add GEMINI_API_KEY in Streamlit App "
+            "Settings → Secrets to enable this feature."
+        )
         return
 
     explanation_key = "experiment_ai_explanation"
     model_key = "experiment_ai_model"
 
     if st.button("✨ Generate AI Explanation", key="generate_experiment_ai", type="primary"):
+        st.session_state.pop(explanation_key, None)
+        st.session_state.pop(model_key, None)
         metrics_csv = results_df.to_csv(index=False)
         prompt = f"""
 You are a careful machine-learning guide explaining a portfolio project experiment.
@@ -129,15 +251,19 @@ trade-off rather than simply declaring one model "best". Keep it under 250 words
             st.session_state[explanation_key] = explanation
             st.session_state[model_key] = model_used
         except Exception as error:
+            logger.exception("Gemini experiment explanation failed")
             if is_quota_error(error):
-                st.error("Gemini free-tier quota is currently exhausted. Model evaluation is complete; try the AI explanation again after the quota resets.")
+                st.error(
+                    "Gemini is currently rate-limited for the available models. "
+                    "The experiment results are still available; wait for quota to reset "
+                    "or check the Google AI Studio usage and billing page."
+                )
             else:
-                st.error("Gemini could not generate an explanation right now. Check the API key, model access, and connection, then try again.")
-                logger.exception("Gemini experiment explanation failed")
+                st.error(f"Gemini explanation failed: {_safe_error_message(error, api_key)}")
 
     explanation = st.session_state.get(explanation_key)
     if explanation:
         with st.container(border=True):
             st.markdown("**GEMINI AI · EXPERIMENT REVIEW**")
             st.markdown(explanation)
-            st.caption(f"Generated with {st.session_state.get(model_key, 'Gemini Flash')}.")
+            st.caption(f"Generated with {st.session_state.get(model_key, 'Gemini')}.")
