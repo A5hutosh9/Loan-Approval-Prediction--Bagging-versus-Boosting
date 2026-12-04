@@ -1168,7 +1168,7 @@ def sidebar_brand():
         <div class="bank-brand">
             <div class="logo">🏛️</div>
             <div class="name">BHARAT LOAN AI</div>
-            <div class="tagline">ACADEMIC MACHINE-LEARNING PROJECT</div>
+            <div class="tagline">INDEPENDENT MACHINE-LEARNING PROJECT</div>
             <div class="team-credit">
                 <span class="team-credit-label">Project type</span>
                 <span class="team-credit-name">Independent Project</span>
@@ -1180,7 +1180,7 @@ def sidebar_brand():
     )
 
 
-def hero(title="Loan Approval Prediction", subtitle="A data-driven academic ML demonstration"):
+def hero(title="Loan Approval Prediction", subtitle="A data-driven machine-learning demonstration"):
     """Render a consistent title banner."""
     safe_title = html.escape(str(title))
     if "Prediction" in safe_title:
