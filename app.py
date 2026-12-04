@@ -7,7 +7,7 @@ apply_theme()
 sidebar_brand()
 
 st.sidebar.markdown("**PROJECT NAVIGATION**")
-st.sidebar.caption("Academic machine-learning demonstration")
+st.sidebar.caption("Machine-learning demonstration")
 st.sidebar.markdown("---")
 
 hero("Bharat Loan AI", "Loan approval prediction with Bagging, Boosting, and an optional Gemini explanation.")
@@ -71,7 +71,7 @@ st.markdown(
       <div class="workflow-step"><div class="workflow-num">3</div><div class="workflow-title">MODEL INFERENCE</div><div class="workflow-text">The ensemble produces a class prediction and probabilities.</div></div>
       <div class="workflow-step"><div class="workflow-num">4</div><div class="workflow-title">AI EXPLANATION</div><div class="workflow-text">Gemini can optionally explain the model output.</div></div>
     </div>
-    <div class="footer-card">🇮🇳 <b>BHARAT LOAN AI</b> · GROUP 10 · ACADEMIC MACHINE-LEARNING PROJECT · NOT A REAL FINANCIAL INSTITUTION</div>
+    <div class="footer-card">🇮🇳 <b>BHARAT LOAN AI</b> · INDEPENDENT MACHINE-LEARNING PROJECT · NOT A REAL FINANCIAL INSTITUTION</div>
     """,
     unsafe_allow_html=True,
 )
