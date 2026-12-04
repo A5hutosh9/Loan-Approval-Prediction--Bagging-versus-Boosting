@@ -77,6 +77,7 @@ if st.session_state.get("experiment_signature") != signature:
     st.session_state.pop("experiment_dataset_info", None)
     st.session_state.pop("experiment_ai_explanation", None)
     st.session_state.pop("experiment_ai_model", None)
+    st.session_state.pop("experiment_ai_error", None)
 
 try:
     y_raw, target_mapping = normalize_binary_target(df[target_column])
