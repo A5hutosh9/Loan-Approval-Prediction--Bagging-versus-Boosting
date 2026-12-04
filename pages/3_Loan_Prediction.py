@@ -10,7 +10,6 @@ import streamlit as st
 from ai_explainer import (
     generate_gemini_text,
     get_gemini_api_key,
-    is_quota_error,
     gemini_user_message,
 )
 from ui_theme import apply_theme, sidebar_brand, hero
