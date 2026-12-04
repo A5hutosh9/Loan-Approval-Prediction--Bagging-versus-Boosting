@@ -97,7 +97,7 @@ def render_live_experiment_explanation(results_df, dataset_rows, dataset_columns
     if st.button("✨ Generate AI Explanation", key="generate_experiment_ai", type="primary"):
         metrics_csv = results_df.to_csv(index=False)
         prompt = f"""
-You are a careful machine-learning tutor explaining a college project experiment.
+You are a careful machine-learning guide explaining a portfolio project experiment.
 Dataset: {dataset_rows} rows × {dataset_columns} columns.
 Target: {target_column}.
 Use only these supplied results:
